@@ -325,13 +325,17 @@ class Subscription(Generic[E]):
     def ack_message_batch(
         self, message_batch: SubscriptionMessageBatch[E], success: bool
     ) -> None:
-        if success:
-            self._state_provider.store(
-                subscription_name=self.name,
-                partition=message_batch.partition,
-                position=message_batch.ackd_position,
-            )
-        self.unlock_message_batch(message_batch)
+        try:
+            # If no message was acked (e.g. the handler failed on the first message),
+            # there is no new position to store. Storing `-1` would rewind the partition.
+            if success and message_batch.ackd_position != -1:
+                self._state_provider.store(
+                    subscription_name=self.name,
+                    partition=message_batch.partition,
+                    position=message_batch.ackd_position,
+                )
+        finally:
+            self.unlock_message_batch(message_batch)
 
     def unlock_message_batch(self, message_batch: SubscriptionMessageBatch[E]) -> None:
         self._lock_provider.unlock(message_batch.lock_key)

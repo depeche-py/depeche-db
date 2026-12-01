@@ -109,6 +109,63 @@ def test_db_subscription_state_batched(
         raise AssertionError("Should not have any more events")
 
 
+def test_ack_message_batch_without_acked_messages_keeps_position(
+    stream_with_events, subscription_factory
+):
+    subject: Subscription = subscription_factory(stream_with_events)
+
+    batch = subject.get_next_message_batch(count=1)
+    assert batch
+    batch.ack(batch.messages[0])
+    subject.ack_message_batch(batch, success=True)
+    stored_position = subject._state_provider.read(subject.name).positions[
+        batch.partition
+    ]
+
+    # next batch from the same partition, nothing gets acked
+    while True:
+        next_batch = subject.get_next_message_batch(count=1)
+        assert next_batch, "Expected another batch from the same partition"
+        if next_batch.partition == batch.partition:
+            break
+        subject.unlock_message_batch(next_batch)
+    subject.ack_message_batch(next_batch, success=True)
+
+    state = subject._state_provider.read(subject.name)
+    assert state.positions[batch.partition] == stored_position
+    # the lock was released, so the batch can be fetched again
+    assert subject.get_next_message_batch(count=1) is not None
+
+
+def test_batched_runner_handler_error_on_first_message_keeps_position(
+    stream_with_events, lock_provider, identifier
+):
+    handled = []
+
+    handlers = MessageHandlerRegister[AccountEvent]()
+
+    @handlers.register
+    def handle_account_event(event: SubscriptionMessage[AccountEvent]):
+        if len(handled) == 1:
+            raise RuntimeError("boom")
+        handled.append(event)
+
+    subject: Subscription = stream_with_events.subscription(
+        name=identifier(),
+        lock_provider=lock_provider,
+        handlers=handlers,
+        ack_strategy=AckStrategy.BATCHED,
+        # every message is the first message of its batch
+        batch_size=1,
+    )
+
+    with pytest.raises(RuntimeError, match="boom"):
+        subject.runner.run_once()
+
+    state = subject._state_provider.read(subject.name)
+    assert state.positions == {handled[0].partition: handled[0].position}
+
+
 def test_subscription_in_parallel(db_engine, stream_with_events, subscription_factory):
     subject: Subscription = subscription_factory(stream_with_events)
 
