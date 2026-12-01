@@ -140,7 +140,7 @@ def test_ack_message_batch_without_acked_messages_keeps_position(
 def test_batched_runner_handler_error_on_first_message_keeps_position(
     stream_with_events, lock_provider, identifier
 ):
-    handled = []
+    handled: List[SubscriptionMessage[AccountEvent]] = []
 
     handlers = MessageHandlerRegister[AccountEvent]()
 
