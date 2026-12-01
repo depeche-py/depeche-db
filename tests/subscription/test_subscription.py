@@ -169,6 +169,53 @@ def test_subscription_runner(
 
 
 @pytest.mark.parametrize("ack_strategy", [AckStrategy.SINGLE, AckStrategy.BATCHED])
+def test_subscription_runner_stops_in_batch(
+    db_engine,
+    stream_with_events,
+    store_with_events,
+    lock_provider,
+    identifier,
+    ack_strategy,
+):
+    store, _, _ = store_with_events
+    with store.reader() as reader:
+        all_events_count = len(list(reader.read_wildcard("%")))
+    events = []
+
+    handlers = MessageHandlerRegister[AccountEvent]()
+
+    @handlers.register
+    def handle_account_event(event: SubscriptionMessage[AccountEvent]):
+        events.append(event)
+        # run over time budget to test that we stop processing
+        time.sleep(0.1)
+
+    subject: Subscription = stream_with_events.subscription(
+        name=identifier(),
+        lock_provider=lock_provider,
+        handlers=handlers,
+        ack_strategy=ack_strategy,
+    )
+
+    def simulate_mid_batch_stop():
+        time.sleep(0.2)
+        subject.runner.stop()
+
+    threading.Thread(target=simulate_mid_batch_stop).start()
+
+    result = subject.runner.run_once()
+    assert result == RunOnNotificationResult.WORK_REMAINING
+
+    assert len(events) > 0, "Should have processed some events"
+    assert len(events) < all_events_count, "Should not have processed all events"
+    assert_subscription_event_order(events)
+
+    subscription_state = subject._state_provider.read(subject.name)
+    acked_count = sum(pos + 1 for pos in subscription_state.positions.values())
+    assert acked_count == len(events)
+
+
+@pytest.mark.parametrize("ack_strategy", [AckStrategy.SINGLE, AckStrategy.BATCHED])
 def test_subscription_runner_time_budget(
     db_engine, stream_with_events, lock_provider, identifier, ack_strategy
 ):
