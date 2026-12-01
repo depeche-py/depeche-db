@@ -1,7 +1,10 @@
 import dataclasses
+import datetime as _dt
+import inspect
 import json
 import uuid as _uuid
-from typing import Awaitable, Generic, List, Optional, TypeVar, Union
+import warnings
+from typing import Any, Awaitable, Generic, List, Optional, TypeVar, Union
 
 import redis as _redis
 
@@ -25,9 +28,41 @@ class DeadLetter:
     message_type: str
     message_id: _uuid.UUID
     error: str
+    failed_at: _dt.datetime
+
+
+def _effective_socket_timeout(redis: _redis.Redis) -> Any:
+    """
+    The socket timeout connections of `redis` will use. Clients built via
+    `from_url` do not carry the key in `connection_kwargs`, so fall back to the
+    default of the connection class.
+    """
+    pool = redis.connection_pool
+    if "socket_timeout" in pool.connection_kwargs:
+        return pool.connection_kwargs["socket_timeout"]
+    for klass in pool.connection_class.__mro__:
+        if "__init__" not in vars(klass):
+            continue
+        param = inspect.signature(klass.__init__).parameters.get("socket_timeout")
+        if param is not None:
+            return param.default
+    return 0  # unknown connection class: do not warn
 
 
 class RedisDeadLetterQueue(DeadLetterQueue[E], Generic[E]):
+    """
+    Dead letter queue stored in a Redis list (one per subscription).
+
+    The Redis client should have `socket_timeout` and `socket_connect_timeout`
+    set (redis-py >= 8 defaults both to 5s; redis-py 7 has no timeout). Without
+    a timeout, appending blocks indefinitely when Redis stops responding, which
+    stalls the subscription without any error or log.
+
+    Draining (`read`/`pop`) assumes a single consumer: `pop` removes the entry
+    before the caller has handled it, and `read` followed by `pop` is not
+    atomic.
+    """
+
     def __init__(
         self,
         subscription_key: str,
@@ -41,6 +76,12 @@ class RedisDeadLetterQueue(DeadLetterQueue[E], Generic[E]):
         else:
             self._write_key = f"depeche-dlq-{subscription_key}"
         self._redis = redis
+        if _effective_socket_timeout(redis) is None:
+            warnings.warn(
+                "Redis client passed to RedisDeadLetterQueue has no socket_timeout; "
+                "appending will block indefinitely if Redis stops responding",
+                stacklevel=2,
+            )
 
     def append(self, error: Exception, message: SubscriptionMessage[E]) -> None:
         self._redis.rpush(
@@ -55,6 +96,7 @@ class RedisDeadLetterQueue(DeadLetterQueue[E], Generic[E]):
                     "message_type": message.stored_message.message.__class__.__name__,
                     "message_id": str(message.stored_message.message_id),
                     "error": repr(error),
+                    "failed_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
                 }
             ),
         )
@@ -70,6 +112,10 @@ class RedisDeadLetterQueue(DeadLetterQueue[E], Generic[E]):
         return [self._parse(item) for item in result]
 
     def pop(self) -> Optional[DeadLetter]:
+        """
+        Remove and return the oldest entry. The entry is gone from Redis once
+        this returns, so it is lost if the caller fails to handle it.
+        """
         item = self._redis.lpop(self._write_key)
         assert not isinstance(item, Awaitable)
         if item is None:
@@ -91,4 +137,5 @@ class RedisDeadLetterQueue(DeadLetterQueue[E], Generic[E]):
             message_type=parsed["message_type"],
             message_id=_uuid.UUID(parsed["message_id"]),
             error=parsed["error"],
+            failed_at=_dt.datetime.fromisoformat(parsed["failed_at"]),
         )

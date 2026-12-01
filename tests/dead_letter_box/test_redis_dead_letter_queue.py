@@ -77,6 +77,10 @@ def test_redis_queue(connected_redis):
     assert letter.message_type == "AccountCreditedEvent"
     assert letter.message_id == SUB_MSG.stored_message.message_id
     assert letter.error == "ValueError('foo')"
+    assert letter.failed_at.tzinfo is not None
+    assert (_dt.datetime.now(_dt.timezone.utc) - letter.failed_at) < _dt.timedelta(
+        minutes=1
+    )
 
     letter_again = subject.pop()
     assert letter == letter_again
@@ -104,3 +108,21 @@ def test_read_ignores_unknown_keys(connected_redis):
 
     assert letter is not None
     assert letter.message_id == MSG_ID
+
+
+def test_warns_without_socket_timeout():
+    client = redis.Redis(host="localhost", port=4999, socket_timeout=None)
+    with pytest.warns(UserWarning, match="socket_timeout"):
+        RedisDeadLetterQueue(subscription_key="k", redis=client)
+
+
+@pytest.mark.parametrize(
+    "make_client",
+    [
+        lambda: redis.Redis(host="localhost", port=4999, socket_timeout=1),
+        lambda: redis.from_url("redis://localhost:4999?socket_timeout=1"),
+    ],
+)
+def test_no_warning_with_socket_timeout(make_client, recwarn):
+    RedisDeadLetterQueue(subscription_key="k", redis=make_client())
+    assert not [w for w in recwarn if "socket_timeout" in str(w.message)]

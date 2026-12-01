@@ -1,6 +1,9 @@
 import datetime as _dt
+import logging
 import uuid as _uuid
 from typing import Any
+
+import pytest
 
 from depeche_db import (
     MessageHandlerRegister,
@@ -63,3 +66,29 @@ def test_store_message_in_dead_letter_queue():
     error, msg = queue.items[0]
     assert isinstance(error, ValueError)
     assert msg == SUB_MSG
+
+
+class BrokenQueue(DeadLetterQueue):
+    def append(self, error, message):
+        raise ConnectionError("queue down")
+
+
+def test_failing_queue_propagates_and_logs_original_error(caplog):
+    register: MessageHandlerRegister[Any] = MessageHandlerRegister()
+
+    @register.register
+    def handle_account_credited(event: SubscriptionMessage[AccountCreditedEvent]):
+        raise ValueError("foo")
+
+    subject = SubscriptionMessageHandler(
+        register,
+        error_handler=DeadLetterBoxSubscriptionErrorHandler(queue=BrokenQueue()),
+    )
+    with caplog.at_level(logging.ERROR, logger="depeche_db.dead_letter_box"):
+        with pytest.raises(ConnectionError):
+            subject.handle(SUB_MSG)
+
+    (record,) = caplog.records
+    assert "failed to move it to the dead letter queue" in record.getMessage()
+    assert record.exc_info is not None
+    assert isinstance(record.exc_info[1], ValueError)
