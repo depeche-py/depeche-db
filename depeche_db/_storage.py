@@ -5,7 +5,7 @@ https://github.com/message-db/message-db
 
 import datetime as _dt
 import uuid as _uuid
-from typing import Any, Iterator, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import sqlalchemy as _sa
 from sqlalchemy.dialects.postgresql import JSONB as _PostgresJsonb
@@ -221,7 +221,7 @@ class Storage:
                 )
             )
         ).first()
-        return row.message_id if row else None
+        return _uuid.UUID(str(row.message_id)) if row else None
 
     def copy_stream_to_archive(
         self, conn: SAConnection, stream: str, archive_table: _sa.Table
@@ -234,8 +234,14 @@ class Storage:
             self.message_table.c.version,
             self.message_table.c.message,
         ).where(self.message_table.c.stream == stream)
+        from sqlalchemy.dialects.postgresql import insert as _pg_insert
+
+        # ON CONFLICT DO NOTHING makes re-archiving idempotent: after a first
+        # archive, only the tombstone is left in the main table and it is
+        # already present in the archive table.
         conn.execute(
-            archive_table.insert().from_select(
+            _pg_insert(archive_table)
+            .from_select(
                 [
                     "message_id",
                     "global_position",
@@ -246,6 +252,7 @@ class Storage:
                 ],
                 select_for_archive,
             )
+            .on_conflict_do_nothing(index_elements=["message_id"])
         )
 
     def delete_stream_messages(
@@ -325,6 +332,34 @@ class Storage:
             DROP FUNCTION IF EXISTS {name}_write_message;
             {new_objects}
             """
+
+    @classmethod
+    def get_migration_ddl_0_14_0(cls, message_store_name: str) -> str:
+        """
+        DDL Script to migrate from < 0.14.0
+
+        Replaces the write function so that it rejects writes to closed
+        streams. `CREATE OR REPLACE FUNCTION` is online & idempotent: no table
+        locks are taken and running writers pick up the new function with
+        their next call.
+        """
+        return _write_message_fn(
+            name=message_store_name,
+            tablename=cls.message_table_name(message_store_name),
+        ).replace("%%", "%")
+
+    @classmethod
+    def migration_script_generators(
+        cls,
+    ) -> Dict[Tuple[int, int], List[Callable[[str], str]]]:
+        """
+        Message store level migrations (generated once per message store).
+        """
+        return {
+            (0, 14): [
+                cls.get_migration_ddl_0_14_0,
+            ],
+        }
 
     @classmethod
     def migrate_db_objects(cls, name: str, conn: SAConnection):

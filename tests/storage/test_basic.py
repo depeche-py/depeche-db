@@ -180,3 +180,31 @@ def test_get_global_position(db_engine, storage):
         assert subject.get_global_position(conn) == 0
         subject.add(conn, "stream1", 0, _uuid.uuid4(), {"foo": "bar1"})
         assert subject.get_global_position(conn) == 1
+
+
+def test_migration_0_14_0_enables_closed_stream_check(db_engine, storage):
+    from depeche_db import Storage, StreamClosedError
+
+    function_name = f"depeche_write_message_{storage.name}"
+    tablename = storage.message_table.name
+    with db_engine.connect() as conn:
+        # Simulate a pre-0.14 database: drop the closed-stream check from the
+        # write function
+        current_fn = conn.exec_driver_sql(
+            f"SELECT pg_get_functiondef('{function_name}'::regproc)"
+        ).scalar_one()
+        start = current_fn.index("IF _stream_version > 0 THEN")
+        end = current_fn.index(f"IF {function_name}.expected_version IS NOT NULL")
+        raw_cursor = conn.connection.dbapi_connection.cursor()
+        raw_cursor.execute(current_fn[:start] + current_fn[end:])
+
+        storage.add(conn, "s1", 0, _uuid.uuid4(), {"__depeche_closed": True})
+        # Old function: writing to the closed stream is (wrongly) possible
+        storage.add(conn, "s1", 1, _uuid.uuid4(), {"foo": "bar"})
+        conn.exec_driver_sql(f"DELETE FROM {tablename} WHERE version = 2")
+
+        # Run the script like psql would (no parameter interpolation)
+        raw_cursor.execute(Storage.get_migration_ddl_0_14_0(storage.name))
+
+        with pytest.raises(StreamClosedError):
+            storage.add(conn, "s1", 1, _uuid.uuid4(), {"foo": "bar"})

@@ -2,6 +2,7 @@ import argparse as _argparse
 from typing import Tuple
 
 from ._aggregated_stream import AggregatedStream
+from ._storage import Storage
 
 
 def main():
@@ -15,7 +16,7 @@ def main():
     # Add generate-migration-script subcommand
     migration_parser = subparsers.add_parser(
         "generate-migration-script",
-        help="Generate migration scripts for aggregated streams",
+        help="Generate migration scripts for the message store and aggregated streams",
     )
     migration_parser.add_argument("prev_version", help="Previous version (e.g., '0.8')")
     migration_parser.add_argument(
@@ -27,7 +28,7 @@ def main():
     migration_parser.add_argument(
         "--aggregated-stream",
         action="append",
-        required=True,
+        default=[],
         dest="aggregated_streams",
         help="Name of an aggregated stream (can be specified multiple times)",
     )
@@ -35,18 +36,27 @@ def main():
     args = parser.parse_args()
 
     if args.command == "generate-migration-script":
-        migration_generators = AggregatedStream.migration_script_generators()
+        store_generators = Storage.migration_script_generators()
+        stream_generators = AggregatedStream.migration_script_generators()
         prev_version = parse_version(args.prev_version)
         target_version = parse_version(args.target_version)
 
-        for version, generators in migration_generators.items():
+        for version in sorted(set(store_generators) | set(stream_generators)):
             if version < prev_version:
                 continue
             if version > target_version:
                 continue
 
-            if generators:
+            generators = stream_generators.get(version, [])
+            store_level = store_generators.get(version, [])
+            if generators or store_level:
                 print("-- Migration for version:", ".".join(map(str, version)))
+
+            if store_level:
+                print(f"-- Migration for message store: {args.message_store}")
+                for store_generator in store_level:
+                    print(store_generator(args.message_store))
+                print()
 
             for stream_name in args.aggregated_streams:
                 print(f"-- Migration for aggregated stream: {stream_name}")

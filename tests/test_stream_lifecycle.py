@@ -164,6 +164,28 @@ def test_archive_moves_messages_to_archive_table(store_with_events, archive_tabl
     assert len(archive_rows) == 4
 
 
+def test_archive_is_idempotent(store_with_events, archive_table):
+    store, account, _ = store_with_events
+    stream_name = f"account-{account.id}"
+
+    close_event = _close_event(account)
+    store.close_stream(stream=stream_name, message=close_event, expected_version=3)
+    store.archive_stream(stream_name, archive_table)
+    store.archive_stream(stream_name, archive_table)
+
+    main_messages = list(store.read(stream_name))
+    assert len(main_messages) == 1
+    assert main_messages[0].message.get_message_id() == close_event.event_id
+
+    with store.engine.connect() as conn:
+        archive_rows = list(
+            conn.execute(
+                archive_table.select().where(archive_table.c.stream == stream_name)
+            )
+        )
+    assert len(archive_rows) == 4
+
+
 def test_archive_does_not_affect_other_streams(store_with_events, archive_table):
     store, account, account2 = store_with_events
     stream_name = f"account-{account.id}"
