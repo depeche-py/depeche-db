@@ -137,6 +137,28 @@ def test_ack_message_batch_without_acked_messages_keeps_position(
     assert subject.get_next_message_batch(count=1) is not None
 
 
+def test_ack_message_batch_releases_lock_when_store_fails(
+    stream_with_events, subscription_factory, lock_provider, monkeypatch
+):
+    subject: Subscription = subscription_factory(stream_with_events)
+
+    batch = subject.get_next_message_batch(count=1)
+    assert batch
+    batch.ack(batch.messages[0])
+
+    def failing_store(**kwargs):
+        raise RuntimeError("store failed")
+
+    monkeypatch.setattr(subject._state_provider, "store", failing_store)
+
+    with pytest.raises(RuntimeError, match="store failed"):
+        subject.ack_message_batch(batch, success=True)
+
+    # the lock was released despite the error
+    assert lock_provider.lock(batch.lock_key)
+    lock_provider.unlock(batch.lock_key)
+
+
 def test_batched_runner_handler_error_on_first_message_keeps_position(
     stream_with_events, lock_provider, identifier
 ):
