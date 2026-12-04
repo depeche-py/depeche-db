@@ -1,3 +1,18 @@
+# 0.14.0 (unreleased)
+
+* Add stream lifecycle management: `MessageStore.close_stream()` and
+  `MessageStore.archive_stream()` (see "Stream lifecycle" in the docs)
+* Subscriptions skip pointers to messages that no longer exist (e.g. archived)
+* **Migration required** for existing message stores, otherwise writes to
+  closed streams are not rejected. The migration only replaces the write
+  function (`CREATE OR REPLACE FUNCTION`), so it can be run online, before or
+  during the deployment:
+  `python -m depeche_db generate-migration-script <PREV-VERSION> 0.14 --message-store=<NAME>`
+* **Rolling deployments**: versions before 0.14 cannot read close messages
+  (they pass the internal `__depeche_closed` marker on to your serializer,
+  which strict deserializers reject). Make sure all instances run >= 0.14
+  before closing the first stream.
+
 # 0.13.1
 
 * Fix dict size changed error in ThreadedExecutor logging
