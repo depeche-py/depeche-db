@@ -1,3 +1,4 @@
+import contextlib as _contextlib
 import datetime as _dt
 import enum as _enum
 import logging as _logging
@@ -6,8 +7,8 @@ import time as _time
 from typing import (
     Callable,
     Dict,
+    Generator,
     Generic,
-    Iterator,
     List,
     Optional,
     TypeVar,
@@ -336,7 +337,9 @@ class Subscription(Generic[E]):
     def unlock_message_batch(self, message_batch: SubscriptionMessageBatch[E]) -> None:
         self._lock_provider.unlock(message_batch.lock_key)
 
-    def get_next_messages(self, count: int) -> Iterator[SubscriptionMessage[E]]:
+    def get_next_messages(
+        self, count: int
+    ) -> Generator[SubscriptionMessage[E], None, None]:
         batch = None
         try:
             batch = self.get_next_message_batch(count=count)
@@ -473,9 +476,20 @@ class SubscriptionRunner(Generic[E]):
     def run_once(self, budget: Optional[TimeBudget] = None) -> RunOnNotificationResult:
         while self._keep_running:
             n = 0
-            for message in self._subscription.get_next_messages(count=self._batch_size):
-                n += 1
-                self.handle(message)
+            # `closing` releases the batch lock as soon as we break, not when the
+            # generator is garbage collected.
+            with _contextlib.closing(
+                self._subscription.get_next_messages(count=self._batch_size)
+            ) as messages:
+                for message in messages:
+                    if not self._keep_running:
+                        # We break on TOP of the loop so that the ack for the previous message
+                        # is still done.
+                        break
+                    n += 1
+                    self.handle(message)
+            if not self._keep_running:
+                return RunOnNotificationResult.WORK_REMAINING
             if n == 0:
                 break
             if budget and budget.over_budget():
@@ -496,13 +510,15 @@ class BatchedAckSubscriptionRunner(SubscriptionRunner[E]):
                 break
             try:
                 for message in message_batch.messages:
+                    if not self._keep_running:
+                        break
                     self.handle(message)
                     message_batch.ack(message)
             finally:
                 self._subscription.ack_message_batch(
                     message_batch=message_batch, success=True
                 )
-            if budget and budget.over_budget():
+            if not self._keep_running or (budget and budget.over_budget()):
                 return RunOnNotificationResult.WORK_REMAINING
         return RunOnNotificationResult.DONE_FOR_NOW
 
