@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#0131" class="md-skip">
+        <a href="#0150" class="md-skip">
           Skip to content
         </a>
       
@@ -886,6 +886,18 @@
   
 
 
+<h1 id="0150">0.15.0</h1>
+<ul>
+<li><strong>BREAKING CHANGE</strong>: Dropped support for Python 3.9; Python 3.10 or newer is required</li>
+<li>Add experimental dead letter queue for subscriptions<ul>
+<li><code>DeadLetterBoxSubscriptionErrorHandler</code> puts failed messages into a <code>DeadLetterQueue</code> instead of stopping the subscription</li>
+<li><code>RedisDeadLetterQueue</code> implementation backed by Redis (install with the new <code>redis</code> extra)</li>
+</ul>
+</li>
+<li>Stop subscription runners mid-batch when <code>stop()</code> is called instead of finishing the current batch</li>
+<li>Fix partition being rewound (and fully re-processed) when a batch is acked without any acked message.
+  This happened with <code>AckStrategy.BATCHED</code> when the handler failed on the first message of a batch.</li>
+</ul>
 <h1 id="0131">0.13.1</h1>
 <ul>
 <li>Fix dict size changed error in ThreadedExecutor logging</li>
