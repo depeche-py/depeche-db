@@ -1,3 +1,13 @@
+# 0.15.0
+
+* **BREAKING CHANGE**: Dropped support for Python 3.9; Python 3.10 or newer is required
+* Add experimental dead letter queue for subscriptions
+    * `DeadLetterBoxSubscriptionErrorHandler` puts failed messages into a `DeadLetterQueue` instead of stopping the subscription
+    * `RedisDeadLetterQueue` implementation backed by Redis (install with the new `redis` extra)
+* Stop subscription runners mid-batch when `stop()` is called instead of finishing the current batch
+* Fix partition being rewound (and fully re-processed) when a batch is acked without any acked message.
+  This happened with `AckStrategy.BATCHED` when the handler failed on the first message of a batch.
+
 # 0.13.1
 
 * Fix dict size changed error in ThreadedExecutor logging
