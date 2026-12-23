@@ -110,6 +110,64 @@ to the messages store might be committed "out of order". The messages will be
 out of order concerning their global position, if the aggregated stream is
 updated between those commits.
 
+### Lookback window
+
+A transaction can commit a message with a lower global position than messages
+which have already been added to the aggregated stream. To find such messages,
+the aggregated stream looks back from its newest message when it is updated:
+Every message in this window which is not part of the aggregated stream yet
+is added. The length of the window is set by `lookback_for_gaps_hours`
+(default: 6 hours).
+
+- **Set the lookback to at least twice the time of your longest transaction
+  that writes messages.** A message which is committed later than that can be
+  outside of the window. It is never added to the aggregated stream, and there
+  is no error.
+- A backlog is not a problem: The window is relative to the newest message in
+  the aggregated stream, not to the current time.
+
+#### Out-of-order messages
+
+Messages of one origin stream are added in the order of their versions. There
+is one exception: A message which was skipped before can be found again, if the
+window covers it later (e.g. after you have raised the lookback). At this
+point, a later message of its origin stream can already be part of the
+aggregated stream.
+
+You can choose what happens to such a message with `out_of_order_policy`:
+
+| Policy | Result |
+|---|---|
+| `OutOfOrderPolicy.DELIVER` (default) | The message is added. Consumers get it late and after the later messages of its origin stream. |
+| `OutOfOrderPolicy.SKIP` | The message is never added. Consumers get the messages of each origin stream in order, but not this one. |
+
+In both cases, a warning is logged and `on_out_of_order_message` is called, so
+that you can monitor it:
+
+```python
+def count_out_of_order(message: OutOfOrderMessage):
+    my_counter.increment(stream=message.aggregated_stream, delivered=message.delivered)
+
+stream = store.aggregated_stream(
+    name="my_stream",
+    partitioner=...,
+    stream_wildcards=["aggregate-me-%"],
+    out_of_order_policy=OutOfOrderPolicy.SKIP,
+    on_out_of_order_message=count_out_of_order,
+)
+```
+
+The callback is called after the update has been committed, by the process
+which updates the aggregated stream. With `SKIP`, every process reports a
+skipped message once, so it can be reported more than once if you run multiple
+processes.
+
+The check only runs for messages which are found before the newest message of
+the aggregated stream, so it costs nothing while the stream is up to date or
+works on a backlog. With `SKIP`, the skipped messages are checked again by
+every update for as long as they are inside of the lookback window. This gets
+noticeable with thousands of skipped messages.
+
 Please note that this example partitioning (which used the stream name as the
 partition key) is only one possibility. Users can define how messages are
 partitioned. Furthermore, you can create multiple aggregated streams which

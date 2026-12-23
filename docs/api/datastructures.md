@@ -7,3 +7,7 @@
 ::: depeche_db.SubscriptionMessage
 ---
 ::: depeche_db.SubscriptionState
+---
+::: depeche_db.OutOfOrderPolicy
+---
+::: depeche_db.OutOfOrderMessage

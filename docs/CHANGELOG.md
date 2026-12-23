@@ -3,9 +3,16 @@
 * Fix aggregated streams permanently skipping messages when the projector has a backlog
     * Messages are now selected strictly in the order of their global position.
       Before, a message far ahead of the backlog could be merged early. This moved the lookback window past messages which were not merged yet.
-    * A long-running transaction in any stream does not shrink the lookback window anymore
+    * Messages written late by a long-running transaction (in any stream) do not shrink the lookback window anymore.
+      Exception: more than 10,000 of them in a row.
     * The cached start of the lookback window is not used anymore after a failed update or after the stream has been truncated
-    * Already skipped messages are only merged if they are still inside of the lookback window
+* **Changed behavior**: An unmerged message inside of the lookback window is now merged by default, even if a later message of the same origin stream has been merged already.
+  Before, such a message was dropped silently. Now it is delivered late and out of order, and it is reported.
+    * This only affects messages which have been skipped before: by a previous version, or because their transaction was open for longer than the lookback allows.
+    * Add `out_of_order_policy` to aggregated streams: `OutOfOrderPolicy.DELIVER` (default) or `OutOfOrderPolicy.SKIP`, which keeps the previous behavior
+    * Add `on_out_of_order_message` to aggregated streams: a callback for monitoring these messages. A warning is logged in any case.
+    * Do not raise `lookback_for_gaps_hours` to repair old gaps, unless your consumers can handle messages of a stream out of order or you use `OutOfOrderPolicy.SKIP`.
+    * Messages which are outside of the lookback window are still not merged.
 
 # 0.15.0
 

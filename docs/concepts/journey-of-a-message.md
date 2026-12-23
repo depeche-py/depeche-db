@@ -111,9 +111,9 @@ the message into the aggregated stream.
 
 1. The projector acquires an exclusive lock on the aggregated stream table
    (to prevent concurrent projections).
-2. It finds all origin streams that have unprocessed messages -- by comparing
-   the last known `global_position` with the current state of the message
-   store.
+2. It selects the next messages which are not in the aggregated stream yet, in
+   the order of their `global_position`. It only looks at the
+   [lookback window](data-model.md#lookback-window).
 3. For each new message, it deserializes the content and calls your
    `MessagePartitioner` to determine which partition the message belongs to.
 4. It inserts a row into the aggregated stream table. This row is a
@@ -128,7 +128,7 @@ sequenceDiagram
 
     PG->>Proj: NOTIFY (new message)
     Proj->>PG: LOCK aggregated stream table
-    Proj->>PG: find unprocessed messages
+    Proj->>PG: select unmerged messages by global position
     PG-->>Proj: new messages
     Proj->>Proj: partitioner.get_partition(msg)
     Proj->>AS: INSERT reference (partition, position)

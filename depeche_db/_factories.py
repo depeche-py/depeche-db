@@ -1,5 +1,6 @@
 from typing import (
     TYPE_CHECKING,
+    Callable,
     Generic,
     List,
     Optional,
@@ -12,6 +13,8 @@ from ._interfaces import (
     MessageHandlerRegisterProtocol,
     MessagePartitioner,
     MessageProtocol,
+    OutOfOrderMessage,
+    OutOfOrderPolicy,
     SubscriptionErrorHandler,
     SubscriptionStartPoint,
     SubscriptionStateProvider,
@@ -46,6 +49,8 @@ class AggregatedStreamFactory(Generic[E]):
         stream_wildcards: List[str],
         update_batch_size: Optional[int] = None,
         lookback_for_gaps_hours: Optional[int] = None,
+        out_of_order_policy: Optional[OutOfOrderPolicy] = None,
+        on_out_of_order_message: Optional[Callable[[OutOfOrderMessage], None]] = None,
     ) -> "AggregatedStream[E]":
         """
         Create an aggregated stream.
@@ -56,6 +61,8 @@ class AggregatedStreamFactory(Generic[E]):
             stream_wildcards: A list of stream wildcards
             update_batch_size: The batch size for updating the stream
             lookback_for_gaps_hours: How many hours before the newest merged message we should look for messages which were committed late. (Default is 6 hours, set this to 2-4x the time your longest transaction takes)
+            out_of_order_policy: What to do with a message, if a later message of its origin stream is already part of the aggregated stream. (Default is `OutOfOrderPolicy.DELIVER`)
+            on_out_of_order_message: Called for every such message, after the update has been committed
         """
         from ._aggregated_stream import AggregatedStream
 
@@ -66,6 +73,8 @@ class AggregatedStreamFactory(Generic[E]):
             stream_wildcards=stream_wildcards,
             update_batch_size=update_batch_size,
             lookback_for_gaps_hours=lookback_for_gaps_hours,
+            out_of_order_policy=out_of_order_policy,
+            on_out_of_order_message=on_out_of_order_message,
         )
 
 

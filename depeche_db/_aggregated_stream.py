@@ -12,6 +12,7 @@ from typing import (
     Iterator,
     List,
     Optional,
+    Set,
     Tuple,
     TypeVar,
 )
@@ -25,6 +26,8 @@ from ._interfaces import (
     AggregatedStreamMessage,
     MessagePartitioner,
     MessageProtocol,
+    OutOfOrderMessage,
+    OutOfOrderPolicy,
     RunOnNotificationResult,
     StoredMessage,
     StreamPartitionStatistic,
@@ -53,6 +56,8 @@ class AggregatedStream(Generic[E]):
         stream_wildcards: List[str],
         update_batch_size: Optional[int] = None,
         lookback_for_gaps_hours: Optional[int] = None,
+        out_of_order_policy: Optional[OutOfOrderPolicy] = None,
+        on_out_of_order_message: Optional[Callable[[OutOfOrderMessage], None]] = None,
     ) -> None:
         """
         AggregatedStream aggregates multiple streams into one (partitioned) stream.
@@ -70,6 +75,8 @@ class AggregatedStream(Generic[E]):
             stream_wildcards: List of stream wildcards
             update_batch_size: Batch size for updating the stream, defaults to 100
             lookback_for_gaps_hours: How many hours before the newest merged message we should look for messages which were committed late. (Default is 6 hours, set this to 2-4x the time your longest transaction takes)
+            out_of_order_policy: What to do with a message, if a later message of its origin stream is already part of the aggregated stream. (Default is `OutOfOrderPolicy.DELIVER`, read more under [Lookback window](../concepts/data-model.md#lookback-window))
+            on_out_of_order_message: Called for every such message, after the update has been committed. It is called by the process which updates the stream, so it should be fast.
 
         Attributes:
             name (str): Stream name
@@ -141,6 +148,8 @@ class AggregatedStream(Generic[E]):
             stream_wildcards=stream_wildcards,
             batch_size=update_batch_size,
             lookback_for_gaps_hours=lookback_for_gaps_hours,
+            out_of_order_policy=out_of_order_policy,
+            on_out_of_order_message=on_out_of_order_message,
         )
 
     def truncate(self, conn: SAConnection):
@@ -556,6 +565,15 @@ WindowStartCache = namedtuple(
     ],
 )
 
+UnmergedMessage = namedtuple(
+    "UnmergedMessage",
+    [
+        "global_position",
+        # A later message of the same origin stream is already merged
+        "out_of_order",
+    ],
+)
+
 FullUpdateResult = namedtuple(
     "FullUpdateResult",
     [
@@ -581,6 +599,8 @@ class StreamProjector(Generic[E]):
         stream_wildcards: List[str],
         batch_size: Optional[int] = None,
         lookback_for_gaps_hours: Optional[int] = None,
+        out_of_order_policy: Optional[OutOfOrderPolicy] = None,
+        on_out_of_order_message: Optional[Callable[[OutOfOrderMessage], None]] = None,
     ):
         """
         Stream projector is responsible for updating an aggregated stream.
@@ -601,7 +621,11 @@ class StreamProjector(Generic[E]):
         self.partitioner = partitioner
         self.batch_size = batch_size or 100
         self.lookback_for_gaps_hours = lookback_for_gaps_hours or 6
+        self.out_of_order_policy = out_of_order_policy or OutOfOrderPolicy.DELIVER
+        self.on_out_of_order_message = on_out_of_order_message
         self._window_start_cache: Optional[WindowStartCache] = None
+        # Global positions of the skipped messages which we have reported already
+        self._reported_skipped: Set[int] = set()
         self._checked_maxpos_table = False
 
     def interested_in_notification(self, notification: dict) -> bool:
@@ -653,6 +677,9 @@ class StreamProjector(Generic[E]):
         result = 0
         more_messages_available = False
         selection_size = max(_MIN_SELECTION_SIZE, self.batch_size)
+        skip_out_of_order = self.out_of_order_policy == OutOfOrderPolicy.SKIP
+        delivered_out_of_order: List[SARow] = []
+        skipped_out_of_order: List[SARow] = []
         with self.stream._store.engine.connect() as conn:
             cutoff = self.stream._store._storage.get_global_position(conn)
             try:
@@ -670,27 +697,135 @@ class StreamProjector(Generic[E]):
 
             self._check_and_create_maxpos_table(conn)
 
+            # Within one update we never go back behind this position. A message
+            # which becomes visible there in the meantime is merged by the next
+            # update. It cannot be overtaken by a later message of its stream,
+            # because that one is beyond the cutoff.
+            last_position = -1
             done = False
             while not done:
-                positions = self._select_unmerged_positions(
-                    conn, cutoff=cutoff, limit=selection_size
+                selection = self._select_unmerged_positions(
+                    conn, cutoff=cutoff, limit=selection_size, after=last_position
                 )
                 # A partial selection means that there is nothing left after it.
-                done = len(positions) < selection_size
+                done = len(selection) < selection_size
+                if selection:
+                    last_position = selection[-1].global_position
+                out_of_order = {
+                    message.global_position
+                    for message in selection
+                    if message.out_of_order
+                }
+                if skip_out_of_order:
+                    skipped_out_of_order.extend(
+                        self._get_message_headers(
+                            conn, sorted(out_of_order - self._reported_skipped)
+                        )
+                    )
+                    positions = [
+                        message.global_position
+                        for message in selection
+                        if not message.out_of_order
+                    ]
+                else:
+                    positions = [message.global_position for message in selection]
+
+                over_budget = False
                 for start in range(0, len(positions), self.batch_size):
                     batch = positions[start : start + self.batch_size]
-                    batch_num = self._update_batch(conn, batch)
-                    result += batch_num
+                    messages = self._update_batch(conn, batch)
+                    result += len(messages)
+                    delivered_out_of_order.extend(
+                        message
+                        for message in messages
+                        if message.global_position in out_of_order
+                    )
                     LOGGER.debug(
-                        f"{self.stream.name}: Batch updated: {batch_num} messages"
+                        f"{self.stream.name}: Batch updated: {len(messages)} messages"
                     )
                     if budget and budget.over_budget():
-                        # Budget exceeded, stop processing
-                        more_messages_available = len(batch) == self.batch_size
-                        done = True
+                        over_budget = True
+                        # The last batch of a selection can be shorter than the
+                        # batch size, although there are more messages to select.
+                        more_messages_available = (
+                            len(batch) == self.batch_size
+                            or len(selection) == selection_size
+                        )
                         break
+                if not positions and not done and budget and budget.over_budget():
+                    # Everything in this selection was skipped
+                    over_budget = True
+                    more_messages_available = True
+                if over_budget:
+                    # Budget exceeded, stop processing
+                    done = True
             conn.commit()
+
+        self._report_out_of_order(delivered_out_of_order, delivered=True)
+        self._report_out_of_order(skipped_out_of_order, delivered=False)
+        self._reported_skipped.update(
+            message.global_position for message in skipped_out_of_order
+        )
+        if self._window_start_cache is not None:
+            # Messages before the window cannot be selected again
+            window_start = self._window_start_cache.value
+            self._reported_skipped = {
+                position
+                for position in self._reported_skipped
+                if position >= window_start
+            }
         return FullUpdateResult(result, more_messages_available)
+
+    def _report_out_of_order(self, messages: List[SARow], delivered: bool) -> None:
+        if not messages:
+            return
+        positions = ", ".join(str(message.global_position) for message in messages[:10])
+        LOGGER.warning(
+            f"{self.stream.name}: {len(messages)} message(s) were found after a later"
+            " message of their origin stream had been merged. They were"
+            f" {'delivered late' if delivered else 'skipped'}."
+            f" Global positions: {positions}{', ...' if len(messages) > 10 else ''}"
+        )
+        if self.on_out_of_order_message is None:
+            return
+        for message in messages:
+            try:
+                self.on_out_of_order_message(
+                    OutOfOrderMessage(
+                        aggregated_stream=self.stream.name,
+                        message_id=message.message_id,
+                        stream=message.stream,
+                        version=message.version,
+                        global_position=message.global_position,
+                        added_at=message.added_at,
+                        delivered=delivered,
+                    )
+                )
+            except Exception:
+                LOGGER.exception(
+                    f"{self.stream.name}: on_out_of_order_message failed for message"
+                    f" {message.message_id}"
+                )
+
+    def _get_message_headers(
+        self, conn: SAConnection, positions: List[int]
+    ) -> List[SARow]:
+        if not positions:
+            return []
+        message_table = self.stream._store._storage.message_table
+        return list(
+            conn.execute(
+                _sa.select(
+                    message_table.c.message_id,
+                    message_table.c.stream,
+                    message_table.c.version,
+                    message_table.c.global_position,
+                    message_table.c.added_at,
+                )
+                .where(message_table.c.global_position.in_(positions))
+                .order_by(message_table.c.global_position)
+            ).fetchall()
+        )
 
     def _check_and_create_maxpos_table(self, conn: SAConnection) -> None:
         # The maxpos table was only introduced in 0.12.3, so we need to check
@@ -735,11 +870,12 @@ class StreamProjector(Generic[E]):
             added_at=row.origin_stream_added_at,
         )
 
-    def _get_window_start(self, conn: SAConnection) -> int:
+    def _get_window_start(
+        self, conn: SAConnection, head: Optional[AggregatedStreamHead]
+    ) -> int:
         """
         Returns the global position from which on we look for unmerged messages.
         """
-        head = self._get_aggregated_stream_head(conn)
         if head is None:
             return 0
 
@@ -770,6 +906,9 @@ class StreamProjector(Generic[E]):
 
         The positions directly before the first message can belong to transactions
         which are not committed yet, so they are part of the window.
+
+        The search gives up after `_WINDOW_SEARCH_STEP` messages in a row which
+        were added before the threshold.
         """
         threshold = head.added_at - _dt.timedelta(hours=self.lookback_for_gaps_hours)
         message_table = self.stream._store._storage.message_table
@@ -807,16 +946,18 @@ class StreamProjector(Generic[E]):
         return 0 if predecessor is None else int(predecessor) + 1
 
     def _select_unmerged_positions(
-        self, conn: SAConnection, cutoff: int, limit: int
-    ) -> List[int]:
+        self, conn: SAConnection, cutoff: int, limit: int, after: int = -1
+    ) -> List[UnmergedMessage]:
         """
-        Returns the global positions of the next messages to be merged, in order.
+        Returns the next messages to be merged, in the order of their global position.
 
         This has to be a single statement: Within one snapshot, a message is only
         visible if all previous messages of the same stream are visible, too.
         """
-        window_start = self._get_window_start(conn)
+        head = self._get_aggregated_stream_head(conn)
+        window_start = self._get_window_start(conn, head)
         LOGGER.debug(f"{self.stream.name}: Window start: {window_start}")
+        start = max(window_start, after + 1)
         message_table = self.stream._store._storage.message_table
         stream_table = self.stream._table.alias()
         # Compare the positions, not the message IDs, and repeat the range for the
@@ -825,14 +966,40 @@ class StreamProjector(Generic[E]):
         is_merged = _sa.exists().where(
             stream_table.c.origin_stream_global_position
             == message_table.c.global_position,
-            stream_table.c.origin_stream_global_position >= window_start,
+            stream_table.c.origin_stream_global_position >= start,
             stream_table.c.origin_stream_global_position <= cutoff,
         )
-        return list(
-            conn.execute(
-                _sa.select(message_table.c.global_position)
+        out_of_order: _sa.sql.expression.ColumnElement = _sa.false()
+        if head is not None:
+            # Only a message before the head can have a later message of its stream
+            # which is merged already. The `CASE` makes sure that the subquery is
+            # not executed for all the other messages. It uses the index on
+            # (stream, version) of the message table.
+            later_message = message_table.alias()
+            merged_later_message = self.stream._table.alias()
+            out_of_order = _sa.case(
+                (
+                    message_table.c.global_position < head.global_position,
+                    _sa.exists().where(
+                        later_message.c.stream == message_table.c.stream,
+                        later_message.c.version > message_table.c.version,
+                        merged_later_message.c.origin_stream_global_position
+                        == later_message.c.global_position,
+                    ),
+                ),
+                else_=_sa.false(),
+            )
+        return [
+            UnmergedMessage(
+                global_position=row.global_position, out_of_order=row.out_of_order
+            )
+            for row in conn.execute(
+                _sa.select(
+                    message_table.c.global_position,
+                    out_of_order.label("out_of_order"),
+                )
                 .where(
-                    message_table.c.global_position >= window_start,
+                    message_table.c.global_position >= start,
                     message_table.c.global_position <= cutoff,
                     _sa.or_(
                         *[
@@ -844,10 +1011,10 @@ class StreamProjector(Generic[E]):
                 )
                 .order_by(message_table.c.global_position)
                 .limit(limit)
-            ).scalars()
-        )
+            )
+        ]
 
-    def _update_batch(self, conn: SAConnection, positions: List[int]) -> int:
+    def _update_batch(self, conn: SAConnection, positions: List[int]) -> List[SARow]:
         message_table = self.stream._store._storage.message_table
         messages = list(
             conn.execute(
@@ -865,7 +1032,7 @@ class StreamProjector(Generic[E]):
         )
         if messages:
             self._add(conn, messages)
-        return len(messages)
+        return messages
 
     def _add(self, conn: SAConnection, messages: List[SARow]) -> None:
         positions = self.stream.get_max_aggregated_stream_positions(conn)

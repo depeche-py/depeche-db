@@ -127,9 +127,12 @@ def test_stream_projector_selection_late_commit(
 def select_positions(db_engine, subject, limit=100):
     with db_engine.connect() as conn:
         cutoff = subject._store._storage.get_global_position(conn)
-        return subject.projector._select_unmerged_positions(
-            conn, cutoff=cutoff, limit=limit
-        )
+        return [
+            message.global_position
+            for message in subject.projector._select_unmerged_positions(
+                conn, cutoff=cutoff, limit=limit
+            )
+        ]
 
 
 def test_stream_projector_cutoff(db_engine, store_factory, stream_factory, account_ids):

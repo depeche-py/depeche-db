@@ -10,7 +10,12 @@ import uuid as _uuid
 import pytest
 import sqlalchemy as _sa
 
-from depeche_db import AggregatedStream, _aggregated_stream
+from depeche_db import (
+    AggregatedStream,
+    OutOfOrderMessage,
+    OutOfOrderPolicy,
+    _aggregated_stream,
+)
 from tests._account_example import AccountCreditedEvent
 
 START = _dt.datetime(2026, 1, 1)
@@ -36,7 +41,7 @@ class Env:
         self.versions = {}
         self.stream = self.new_stream()
 
-    def new_stream(self, partitioner=None):
+    def new_stream(self, partitioner=None, lookback_hours=1, **kwargs):
         """What another process would use: same table, no cached state"""
         return AggregatedStream(
             name=self.name,
@@ -44,7 +49,8 @@ class Env:
             partitioner=partitioner or OnePartition(),
             stream_wildcards=["account-%"],
             update_batch_size=10,
-            lookback_for_gaps_hours=1,
+            lookback_for_gaps_hours=lookback_hours,
+            **kwargs,
         )
 
     def write(self, *items, conn=None):
@@ -170,7 +176,9 @@ def test_window_start_moves_with_head(env, step_size):
     with env.engine.connect() as conn:
         # head is at minute 290, so minute 240 (position 25) is the first message
         # inside of the window
-        assert env.new_stream().projector._get_window_start(conn) == 25
+        projector = env.new_stream().projector
+        head = projector._get_aggregated_stream_head(conn)
+        assert projector._get_window_start(conn, head) == 25
 
 
 def test_rolled_back_update_does_not_move_window(env, monkeypatch):
@@ -206,3 +214,162 @@ def test_truncated_by_other_process(env, monkeypatch):
         conn.execute(env.stream._maxpos_table.delete())
     env.stream.projector.update_full()
     assert env.merged() == list(range(1, 61))
+
+
+def test_budget_stop_on_short_batch_reports_remaining_work(env, monkeypatch):
+    # Batches of 10 from selections of 25: the third batch has only 5 messages
+    monkeypatch.setattr(_aggregated_stream, "_MIN_SELECTION_SIZE", 25)
+
+    class ThreeBatchesBudget:
+        calls = 0
+
+        def over_budget(self):
+            self.calls += 1
+            return self.calls >= 3
+
+    env.write(*[(f"account-{i}", 0) for i in range(40)])
+    result = env.stream.projector.update_full(ThreeBatchesBudget())
+    assert result == _aggregated_stream.FullUpdateResult(25, True)
+    assert env.stream.projector.update_full() == _aggregated_stream.FullUpdateResult(
+        15, False
+    )
+
+
+def skip_messages(env, streams):
+    """
+    Leaves the first message of each of the given streams unmerged outside of the
+    lookback window, with the second message of its stream already merged. This
+    is the state after their transactions were open for longer than the lookback.
+    Returns their global positions.
+    """
+    env.write(("account-seed", 0))
+    with env.engine.connect() as conn:
+        env.write(*[(stream, 1) for stream in streams], conn=conn)
+        skipped = list(range(2, env.position + 1))
+        env.write(("account-x", 2), ("account-y", 200))
+        env.stream.projector.update_full()
+        conn.commit()
+    env.write(*[(stream, 201) for stream in streams])
+    env.stream.projector.update_full()
+    assert not set(skipped) & set(env.merged())
+    return skipped
+
+
+def test_out_of_order_message_is_delivered_late_by_default(env, caplog):
+    (skipped,) = skip_messages(env, ["account-s"])
+    reported = []
+    stream = env.new_stream(lookback_hours=10, on_out_of_order_message=reported.append)
+    with caplog.at_level("WARNING", logger="depeche_db._aggregated_stream"):
+        stream.projector.update_full()
+        stream.projector.update_full()
+
+    assert env.merged()[-1] == skipped
+    (message,) = reported
+    assert isinstance(message, OutOfOrderMessage)
+    assert message.aggregated_stream == env.name
+    assert (message.stream, message.version) == ("account-s", 1)
+    assert message.global_position == skipped
+    assert message.delivered
+    assert len(caplog.records) == 1
+    assert "delivered late" in caplog.text
+
+
+def test_out_of_order_message_can_be_skipped(env, caplog):
+    (skipped,) = skip_messages(env, ["account-s"])
+    reported = []
+    stream = env.new_stream(
+        lookback_hours=10,
+        out_of_order_policy=OutOfOrderPolicy.SKIP,
+        on_out_of_order_message=reported.append,
+    )
+    with caplog.at_level("WARNING", logger="depeche_db._aggregated_stream"):
+        stream.projector.update_full()
+        # A message which becomes visible late is still merged
+        env.write(("account-z", 202))
+        stream.projector.update_full()
+
+    assert skipped not in env.merged()
+    assert env.merged()[-1] == env.position
+    # reported once, although it is selected by every update
+    (message,) = reported
+    assert message.global_position == skipped
+    assert not message.delivered
+    assert len(caplog.records) == 1
+    assert "skipped" in caplog.text
+
+
+def test_skipped_messages_do_not_block_the_projector(env, monkeypatch):
+    # More skipped messages than we select at once (10)
+    monkeypatch.setattr(_aggregated_stream, "_MIN_SELECTION_SIZE", 2)
+    skipped = skip_messages(env, [f"account-s{i}" for i in range(25)])
+    env.write(*[(f"account-n{i}", 202) for i in range(25)])
+    reported = []
+    stream = env.new_stream(
+        lookback_hours=10,
+        out_of_order_policy=OutOfOrderPolicy.SKIP,
+        on_out_of_order_message=reported.append,
+    )
+    assert stream.projector.update_full().n_updated_messages == 25
+    assert not set(skipped) & set(env.merged())
+    assert [message.global_position for message in reported] == skipped
+
+
+def test_late_commit_is_not_reported_as_out_of_order(env):
+    reported = []
+    stream = env.new_stream(on_out_of_order_message=reported.append)
+    env.write(("account-seed", 0), ("account-x", 100))
+    with env.engine.connect() as conn:
+        env.write(("account-late", 110), conn=conn)
+        env.write(("account-y", 112))
+        stream.projector.update_full()
+        conn.commit()
+    env.write(("account-late", 113))
+    stream.projector.update_full()
+    assert env.merged() == [1, 2, 4, 3, 5]
+    assert reported == []
+
+
+def test_failing_out_of_order_callback_does_not_fail_the_update(env):
+    (skipped,) = skip_messages(env, ["account-s"])
+
+    def fail(message):
+        raise RuntimeError("callback failed")
+
+    stream = env.new_stream(lookback_hours=10, on_out_of_order_message=fail)
+    assert stream.projector.update_full().n_updated_messages == 1
+    assert env.merged()[-1] == skipped
+
+
+def test_messages_committed_during_an_update_keep_their_order(env, monkeypatch):
+    # Within one update, the projector does not go back to positions which it has
+    # passed already. A message which becomes visible there must not be overtaken
+    # by the next message of its stream.
+    monkeypatch.setattr(_aggregated_stream, "_MIN_SELECTION_SIZE", 2)
+    reported = []
+    stream = env.new_stream(on_out_of_order_message=reported.append)
+    env.write(("account-seed", 0))
+    conn = env.engine.connect()
+    env.write(("account-s", 1), conn=conn)
+    env.write(*[(f"account-n{i}", 2) for i in range(25)])
+
+    select = stream.projector._select_unmerged_positions
+    calls = []
+
+    def select_and_commit(*args, **kwargs):
+        result = select(*args, **kwargs)
+        if not calls:
+            conn.commit()
+            conn.close()
+            env.write(("account-s", 3))
+        calls.append(1)
+        return result
+
+    monkeypatch.setattr(
+        stream.projector, "_select_unmerged_positions", select_and_commit
+    )
+    stream.projector.update_full()
+    assert len(calls) > 1
+    assert env.merged() == [1, *range(3, 28)]
+    stream.projector.update_full()
+    assert env.merged() == [1, *range(3, 28), 2, 28]
+    assert reported == []
