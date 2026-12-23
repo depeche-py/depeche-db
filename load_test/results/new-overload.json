@@ -1,0 +1,1267 @@
+{
+ "name": "new-overload",
+ "cpus_per_worker": 0.1,
+ "hour_seconds": 30,
+ "warmup_seconds": 15,
+ "overload_seconds": 180,
+ "caught_up": true,
+ "final": {
+  "all_events": {
+   "stored": 47284,
+   "merged": 47284,
+   "lost": 0,
+   "stream_order_errors": 0,
+   "head_ahead_seconds": 4.5
+  },
+  "company": {
+   "stored": 33185,
+   "merged": 33185,
+   "lost": 0,
+   "stream_order_errors": 0,
+   "head_ahead_seconds": 4.5
+  }
+ },
+ "consumers": [
+  {
+   "name": "all_events_c1",
+   "handled": 47284,
+   "distinct": 47284,
+   "order_errors": 0
+  },
+  {
+   "name": "all_events_c2",
+   "handled": 47284,
+   "distinct": 47284,
+   "order_errors": 0
+  },
+  {
+   "name": "company_c1",
+   "handled": 33185,
+   "distinct": 33185,
+   "order_errors": 0
+  },
+  {
+   "name": "company_c2",
+   "handled": 33185,
+   "distinct": 33185,
+   "order_errors": 0
+  }
+ ],
+ "samples": [
+  {
+   "seconds": 3,
+   "all_events": {
+    "stored": 123,
+    "merged": 0,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.7
+   },
+   "company": {
+    "stored": 89,
+    "merged": 0,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.8
+   }
+  },
+  {
+   "seconds": 6,
+   "all_events": {
+    "stored": 249,
+    "merged": 219,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.3
+   },
+   "company": {
+    "stored": 181,
+    "merged": 181,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 9,
+   "all_events": {
+    "stored": 390,
+    "merged": 372,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 288,
+    "merged": 265,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 12,
+   "all_events": {
+    "stored": 525,
+    "merged": 495,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.9
+   },
+   "company": {
+    "stored": 365,
+    "merged": 344,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.8
+   }
+  },
+  {
+   "seconds": 16,
+   "all_events": {
+    "stored": 736,
+    "merged": 626,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.1
+   },
+   "company": {
+    "stored": 528,
+    "merged": 432,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.2
+   }
+  },
+  {
+   "seconds": 19,
+   "all_events": {
+    "stored": 1531,
+    "merged": 1002,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.3
+   },
+   "company": {
+    "stored": 1092,
+    "merged": 704,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.4
+   }
+  },
+  {
+   "seconds": 22,
+   "all_events": {
+    "stored": 2276,
+    "merged": 1450,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.6
+   },
+   "company": {
+    "stored": 1616,
+    "merged": 1085,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.5
+   }
+  },
+  {
+   "seconds": 25,
+   "all_events": {
+    "stored": 2852,
+    "merged": 1450,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.8
+   },
+   "company": {
+    "stored": 2028,
+    "merged": 1568,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.7
+   }
+  },
+  {
+   "seconds": 28,
+   "all_events": {
+    "stored": 3537,
+    "merged": 2859,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.7
+   },
+   "company": {
+    "stored": 2518,
+    "merged": 2237,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.9
+   }
+  },
+  {
+   "seconds": 31,
+   "all_events": {
+    "stored": 4317,
+    "merged": 3520,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.0
+   },
+   "company": {
+    "stored": 3096,
+    "merged": 2676,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.5
+   }
+  },
+  {
+   "seconds": 35,
+   "all_events": {
+    "stored": 5098,
+    "merged": 4210,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.4
+   },
+   "company": {
+    "stored": 3639,
+    "merged": 3004,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.4
+   }
+  },
+  {
+   "seconds": 38,
+   "all_events": {
+    "stored": 5903,
+    "merged": 4915,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.0
+   },
+   "company": {
+    "stored": 4206,
+    "merged": 3755,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.6
+   }
+  },
+  {
+   "seconds": 41,
+   "all_events": {
+    "stored": 6700,
+    "merged": 5593,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.5
+   },
+   "company": {
+    "stored": 4765,
+    "merged": 4438,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.0
+   }
+  },
+  {
+   "seconds": 44,
+   "all_events": {
+    "stored": 7442,
+    "merged": 6293,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.3
+   },
+   "company": {
+    "stored": 5286,
+    "merged": 4973,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.6
+   }
+  },
+  {
+   "seconds": 47,
+   "all_events": {
+    "stored": 8205,
+    "merged": 7265,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.7
+   },
+   "company": {
+    "stored": 5796,
+    "merged": 5658,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.1
+   }
+  },
+  {
+   "seconds": 50,
+   "all_events": {
+    "stored": 8938,
+    "merged": 8079,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.2
+   },
+   "company": {
+    "stored": 6304,
+    "merged": 6053,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.3
+   }
+  },
+  {
+   "seconds": 54,
+   "all_events": {
+    "stored": 9720,
+    "merged": 8775,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.3
+   },
+   "company": {
+    "stored": 6851,
+    "merged": 6461,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.4
+   }
+  },
+  {
+   "seconds": 57,
+   "all_events": {
+    "stored": 10455,
+    "merged": 9670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.5
+   },
+   "company": {
+    "stored": 7364,
+    "merged": 7095,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.7
+   }
+  },
+  {
+   "seconds": 60,
+   "all_events": {
+    "stored": 11250,
+    "merged": 10370,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.0
+   },
+   "company": {
+    "stored": 7928,
+    "merged": 7547,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.1
+   }
+  },
+  {
+   "seconds": 63,
+   "all_events": {
+    "stored": 12055,
+    "merged": 11070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.0
+   },
+   "company": {
+    "stored": 8479,
+    "merged": 8051,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.9
+   }
+  },
+  {
+   "seconds": 66,
+   "all_events": {
+    "stored": 12869,
+    "merged": 11070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.2
+   },
+   "company": {
+    "stored": 9041,
+    "merged": 8706,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.9
+   }
+  },
+  {
+   "seconds": 69,
+   "all_events": {
+    "stored": 13646,
+    "merged": 11870,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 8.0
+   },
+   "company": {
+    "stored": 9587,
+    "merged": 9229,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.2
+   }
+  },
+  {
+   "seconds": 73,
+   "all_events": {
+    "stored": 14471,
+    "merged": 12470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 8.0
+   },
+   "company": {
+    "stored": 10179,
+    "merged": 9910,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.5
+   }
+  },
+  {
+   "seconds": 76,
+   "all_events": {
+    "stored": 15234,
+    "merged": 13270,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 8.0
+   },
+   "company": {
+    "stored": 10684,
+    "merged": 10422,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.7
+   }
+  },
+  {
+   "seconds": 79,
+   "all_events": {
+    "stored": 16029,
+    "merged": 14070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 8.0
+   },
+   "company": {
+    "stored": 11263,
+    "merged": 10923,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.8
+   }
+  },
+  {
+   "seconds": 82,
+   "all_events": {
+    "stored": 16817,
+    "merged": 14670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 8.8
+   },
+   "company": {
+    "stored": 11845,
+    "merged": 11395,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.6
+   }
+  },
+  {
+   "seconds": 85,
+   "all_events": {
+    "stored": 17624,
+    "merged": 15370,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 9.1
+   },
+   "company": {
+    "stored": 12411,
+    "merged": 11942,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.8
+   }
+  },
+  {
+   "seconds": 89,
+   "all_events": {
+    "stored": 18424,
+    "merged": 15970,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 9.9
+   },
+   "company": {
+    "stored": 12952,
+    "merged": 12721,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.9
+   }
+  },
+  {
+   "seconds": 92,
+   "all_events": {
+    "stored": 19166,
+    "merged": 16770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 9.9
+   },
+   "company": {
+    "stored": 13458,
+    "merged": 13089,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.0
+   }
+  },
+  {
+   "seconds": 95,
+   "all_events": {
+    "stored": 19951,
+    "merged": 17570,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 9.9
+   },
+   "company": {
+    "stored": 14011,
+    "merged": 13770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.5
+   }
+  },
+  {
+   "seconds": 98,
+   "all_events": {
+    "stored": 20727,
+    "merged": 17570,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.1
+   },
+   "company": {
+    "stored": 14560,
+    "merged": 14308,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.5
+   }
+  },
+  {
+   "seconds": 101,
+   "all_events": {
+    "stored": 21502,
+    "merged": 18370,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.0
+   },
+   "company": {
+    "stored": 15101,
+    "merged": 14542,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.8
+   }
+  },
+  {
+   "seconds": 104,
+   "all_events": {
+    "stored": 22280,
+    "merged": 18970,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.7
+   },
+   "company": {
+    "stored": 15641,
+    "merged": 14937,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.3
+   }
+  },
+  {
+   "seconds": 108,
+   "all_events": {
+    "stored": 23071,
+    "merged": 19670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 14.0
+   },
+   "company": {
+    "stored": 16199,
+    "merged": 15654,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.1
+   }
+  },
+  {
+   "seconds": 111,
+   "all_events": {
+    "stored": 23835,
+    "merged": 20470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.9
+   },
+   "company": {
+    "stored": 16733,
+    "merged": 16503,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.1
+   }
+  },
+  {
+   "seconds": 114,
+   "all_events": {
+    "stored": 24578,
+    "merged": 21470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.0
+   },
+   "company": {
+    "stored": 17239,
+    "merged": 17041,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.3
+   }
+  },
+  {
+   "seconds": 117,
+   "all_events": {
+    "stored": 25356,
+    "merged": 22170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.2
+   },
+   "company": {
+    "stored": 17773,
+    "merged": 17534,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.1
+   }
+  },
+  {
+   "seconds": 120,
+   "all_events": {
+    "stored": 26112,
+    "merged": 23070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 12.9
+   },
+   "company": {
+    "stored": 18308,
+    "merged": 18100,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.4
+   }
+  },
+  {
+   "seconds": 123,
+   "all_events": {
+    "stored": 26870,
+    "merged": 23770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.1
+   },
+   "company": {
+    "stored": 18835,
+    "merged": 18622,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.4
+   }
+  },
+  {
+   "seconds": 127,
+   "all_events": {
+    "stored": 27653,
+    "merged": 24670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 12.5
+   },
+   "company": {
+    "stored": 19390,
+    "merged": 19093,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.7
+   }
+  },
+  {
+   "seconds": 130,
+   "all_events": {
+    "stored": 28455,
+    "merged": 25570,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 12.0
+   },
+   "company": {
+    "stored": 19949,
+    "merged": 19474,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 6.0
+   }
+  },
+  {
+   "seconds": 133,
+   "all_events": {
+    "stored": 29239,
+    "merged": 26070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.1
+   },
+   "company": {
+    "stored": 20504,
+    "merged": 19686,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 9.2
+   }
+  },
+  {
+   "seconds": 136,
+   "all_events": {
+    "stored": 30024,
+    "merged": 26670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.8
+   },
+   "company": {
+    "stored": 21014,
+    "merged": 20595,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.8
+   }
+  },
+  {
+   "seconds": 139,
+   "all_events": {
+    "stored": 30831,
+    "merged": 27470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 13.7
+   },
+   "company": {
+    "stored": 21608,
+    "merged": 20930,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.7
+   }
+  },
+  {
+   "seconds": 143,
+   "all_events": {
+    "stored": 31640,
+    "merged": 28170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 14.1
+   },
+   "company": {
+    "stored": 22166,
+    "merged": 21618,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.9
+   }
+  },
+  {
+   "seconds": 146,
+   "all_events": {
+    "stored": 32448,
+    "merged": 28870,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 14.5
+   },
+   "company": {
+    "stored": 22742,
+    "merged": 22467,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.3
+   }
+  },
+  {
+   "seconds": 149,
+   "all_events": {
+    "stored": 33223,
+    "merged": 29470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 15.3
+   },
+   "company": {
+    "stored": 23285,
+    "merged": 22923,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.2
+   }
+  },
+  {
+   "seconds": 152,
+   "all_events": {
+    "stored": 33999,
+    "merged": 30070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 16.0
+   },
+   "company": {
+    "stored": 23847,
+    "merged": 23410,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.9
+   }
+  },
+  {
+   "seconds": 155,
+   "all_events": {
+    "stored": 34783,
+    "merged": 30770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 16.4
+   },
+   "company": {
+    "stored": 24394,
+    "merged": 24232,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.4
+   }
+  },
+  {
+   "seconds": 159,
+   "all_events": {
+    "stored": 35549,
+    "merged": 31570,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 16.4
+   },
+   "company": {
+    "stored": 24944,
+    "merged": 24722,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.5
+   }
+  },
+  {
+   "seconds": 162,
+   "all_events": {
+    "stored": 36316,
+    "merged": 31570,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 19.6
+   },
+   "company": {
+    "stored": 25469,
+    "merged": 25236,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.5
+   }
+  },
+  {
+   "seconds": 165,
+   "all_events": {
+    "stored": 37100,
+    "merged": 32170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 20.4
+   },
+   "company": {
+    "stored": 26011,
+    "merged": 25549,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.3
+   }
+  },
+  {
+   "seconds": 168,
+   "all_events": {
+    "stored": 37884,
+    "merged": 32870,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 20.8
+   },
+   "company": {
+    "stored": 26554,
+    "merged": 26304,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.9
+   }
+  },
+  {
+   "seconds": 172,
+   "all_events": {
+    "stored": 38677,
+    "merged": 33370,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 22.0
+   },
+   "company": {
+    "stored": 27135,
+    "merged": 26853,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.4
+   }
+  },
+  {
+   "seconds": 175,
+   "all_events": {
+    "stored": 39465,
+    "merged": 34070,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 22.3
+   },
+   "company": {
+    "stored": 27698,
+    "merged": 27285,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.2
+   }
+  },
+  {
+   "seconds": 178,
+   "all_events": {
+    "stored": 40261,
+    "merged": 34770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 22.7
+   },
+   "company": {
+    "stored": 28266,
+    "merged": 27917,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 3.3
+   }
+  },
+  {
+   "seconds": 181,
+   "all_events": {
+    "stored": 41043,
+    "merged": 35470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 23.0
+   },
+   "company": {
+    "stored": 28827,
+    "merged": 28180,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 4.3
+   }
+  },
+  {
+   "seconds": 184,
+   "all_events": {
+    "stored": 41829,
+    "merged": 36170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 23.2
+   },
+   "company": {
+    "stored": 29364,
+    "merged": 28537,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.5
+   }
+  },
+  {
+   "seconds": 188,
+   "all_events": {
+    "stored": 42629,
+    "merged": 36670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 24.4
+   },
+   "company": {
+    "stored": 29947,
+    "merged": 28977,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.0
+   }
+  },
+  {
+   "seconds": 191,
+   "all_events": {
+    "stored": 43434,
+    "merged": 37170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 25.6
+   },
+   "company": {
+    "stored": 30503,
+    "merged": 29477,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 5.9
+   }
+  },
+  {
+   "seconds": 194,
+   "all_events": {
+    "stored": 44232,
+    "merged": 37670,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 26.7
+   },
+   "company": {
+    "stored": 31071,
+    "merged": 30077,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 7.4
+   }
+  },
+  {
+   "seconds": 197,
+   "all_events": {
+    "stored": 44685,
+    "merged": 38470,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 26.7
+   },
+   "company": {
+    "stored": 31375,
+    "merged": 31149,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 2.8
+   }
+  },
+  {
+   "seconds": 200,
+   "all_events": {
+    "stored": 44825,
+    "merged": 39170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 27.0
+   },
+   "company": {
+    "stored": 31465,
+    "merged": 31452,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.0
+   }
+  },
+  {
+   "seconds": 204,
+   "all_events": {
+    "stored": 44956,
+    "merged": 40270,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 25.7
+   },
+   "company": {
+    "stored": 31551,
+    "merged": 31544,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 1.1
+   }
+  },
+  {
+   "seconds": 207,
+   "all_events": {
+    "stored": 45090,
+    "merged": 41170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 25.2
+   },
+   "company": {
+    "stored": 31640,
+    "merged": 31637,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.9
+   }
+  },
+  {
+   "seconds": 210,
+   "all_events": {
+    "stored": 45230,
+    "merged": 41970,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 25.3
+   },
+   "company": {
+    "stored": 31747,
+    "merged": 31738,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.9
+   }
+  },
+  {
+   "seconds": 213,
+   "all_events": {
+    "stored": 45367,
+    "merged": 45367,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 31833,
+    "merged": 31831,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 217,
+   "all_events": {
+    "stored": 45495,
+    "merged": 45495,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 31922,
+    "merged": 31921,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 220,
+   "all_events": {
+    "stored": 45639,
+    "merged": 45637,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 32027,
+    "merged": 32027,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 223,
+   "all_events": {
+    "stored": 45770,
+    "merged": 45770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 32111,
+    "merged": 32111,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 227,
+   "all_events": {
+    "stored": 45896,
+    "merged": 45896,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 32204,
+    "merged": 32200,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 230,
+   "all_events": {
+    "stored": 46042,
+    "merged": 46042,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 32300,
+    "merged": 32297,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 233,
+   "all_events": {
+    "stored": 46170,
+    "merged": 46170,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 32382,
+    "merged": 32380,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 236,
+   "all_events": {
+    "stored": 46312,
+    "merged": 46307,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 32493,
+    "merged": 32491,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 240,
+   "all_events": {
+    "stored": 46452,
+    "merged": 46451,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.6
+   },
+   "company": {
+    "stored": 32582,
+    "merged": 32582,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 243,
+   "all_events": {
+    "stored": 46587,
+    "merged": 46585,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 32684,
+    "merged": 32684,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 246,
+   "all_events": {
+    "stored": 46728,
+    "merged": 46726,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 32770,
+    "merged": 32770,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 250,
+   "all_events": {
+    "stored": 46859,
+    "merged": 46854,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 32883,
+    "merged": 32876,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  },
+  {
+   "seconds": 253,
+   "all_events": {
+    "stored": 47004,
+    "merged": 47003,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.7
+   },
+   "company": {
+    "stored": 32975,
+    "merged": 32975,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 256,
+   "all_events": {
+    "stored": 47136,
+    "merged": 47136,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   },
+   "company": {
+    "stored": 33079,
+    "merged": 33079,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.0
+   }
+  },
+  {
+   "seconds": 260,
+   "all_events": {
+    "stored": 47265,
+    "merged": 47263,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   },
+   "company": {
+    "stored": 33181,
+    "merged": 33180,
+    "outside_window": 0,
+    "oldest_unmerged_seconds": 0.8
+   }
+  }
+ ]
+}
