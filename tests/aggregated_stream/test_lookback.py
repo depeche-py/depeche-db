@@ -6,6 +6,7 @@ Messages are inserted directly, so that we control their `added_at`.
 
 import datetime as _dt
 import uuid as _uuid
+from typing import List
 
 import pytest
 import sqlalchemy as _sa
@@ -257,7 +258,7 @@ def skip_messages(env, streams):
 
 def test_out_of_order_message_is_delivered_late_by_default(env, caplog):
     (skipped,) = skip_messages(env, ["account-s"])
-    reported = []
+    reported: List[OutOfOrderMessage] = []
     stream = env.new_stream(lookback_hours=10, on_out_of_order_message=reported.append)
     with caplog.at_level("WARNING", logger="depeche_db._aggregated_stream"):
         stream.projector.update_full()
@@ -276,7 +277,7 @@ def test_out_of_order_message_is_delivered_late_by_default(env, caplog):
 
 def test_out_of_order_message_can_be_skipped(env, caplog):
     (skipped,) = skip_messages(env, ["account-s"])
-    reported = []
+    reported: List[OutOfOrderMessage] = []
     stream = env.new_stream(
         lookback_hours=10,
         out_of_order_policy=OutOfOrderPolicy.SKIP,
@@ -303,7 +304,7 @@ def test_skipped_messages_do_not_block_the_projector(env, monkeypatch):
     monkeypatch.setattr(_aggregated_stream, "_MIN_SELECTION_SIZE", 2)
     skipped = skip_messages(env, [f"account-s{i}" for i in range(25)])
     env.write(*[(f"account-n{i}", 202) for i in range(25)])
-    reported = []
+    reported: List[OutOfOrderMessage] = []
     stream = env.new_stream(
         lookback_hours=10,
         out_of_order_policy=OutOfOrderPolicy.SKIP,
@@ -315,7 +316,7 @@ def test_skipped_messages_do_not_block_the_projector(env, monkeypatch):
 
 
 def test_late_commit_is_not_reported_as_out_of_order(env):
-    reported = []
+    reported: List[OutOfOrderMessage] = []
     stream = env.new_stream(on_out_of_order_message=reported.append)
     env.write(("account-seed", 0), ("account-x", 100))
     with env.engine.connect() as conn:
@@ -345,7 +346,7 @@ def test_messages_committed_during_an_update_keep_their_order(env, monkeypatch):
     # passed already. A message which becomes visible there must not be overtaken
     # by the next message of its stream.
     monkeypatch.setattr(_aggregated_stream, "_MIN_SELECTION_SIZE", 2)
-    reported = []
+    reported: List[OutOfOrderMessage] = []
     stream = env.new_stream(on_out_of_order_message=reported.append)
     env.write(("account-seed", 0))
     conn = env.engine.connect()
@@ -353,7 +354,7 @@ def test_messages_committed_during_an_update_keep_their_order(env, monkeypatch):
     env.write(*[(f"account-n{i}", 2) for i in range(25)])
 
     select = stream.projector._select_unmerged_positions
-    calls = []
+    calls: List[int] = []
 
     def select_and_commit(*args, **kwargs):
         result = select(*args, **kwargs)
