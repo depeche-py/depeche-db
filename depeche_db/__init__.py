@@ -24,6 +24,8 @@ from ._interfaces import (  # noqa: F401
     MessagePosition,
     MessageProtocol,
     MessageSerializer,
+    OutOfOrderMessage,
+    OutOfOrderPolicy,
     RunOnNotification,
     RunOnNotificationResult,
     StoredMessage,

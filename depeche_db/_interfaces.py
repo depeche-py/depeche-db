@@ -395,6 +395,48 @@ class RunOnNotification(Protocol):
         raise NotImplementedError
 
 
+class OutOfOrderPolicy(_enum.Enum):
+    """
+    What an aggregated stream does with a message, if a later message of the same
+    origin stream is already part of the aggregated stream.
+
+    This can only happen to a message which has been skipped before, see
+    [lookback window](../concepts/data-model.md#lookback-window).
+
+    Attributes:
+        DELIVER: Add the message to the aggregated stream. Consumers get it late and after the later messages of its origin stream.
+        SKIP: Never add the message to the aggregated stream. Consumers do not get it at all.
+    """
+
+    DELIVER = "deliver"
+    SKIP = "skip"
+
+
+@_dc.dataclass(frozen=True)
+class OutOfOrderMessage:
+    """
+    A message which was found by an aggregated stream after a later message of the
+    same origin stream.
+
+    Attributes:
+        aggregated_stream: Name of the aggregated stream
+        message_id: ID of the message
+        stream: Origin stream of the message
+        version: Version of the message in its origin stream
+        global_position: Global position of the message
+        added_at: Time at which the message was added to the message store
+        delivered: `True` if it was added to the aggregated stream, `False` if it was skipped
+    """
+
+    aggregated_stream: str
+    message_id: _uuid.UUID
+    stream: str
+    version: int
+    global_position: int
+    added_at: _dt.datetime
+    delivered: bool
+
+
 class ErrorAction(_enum.Enum):
     """
     Error action is an action that is taken when an error occurs during message processing.

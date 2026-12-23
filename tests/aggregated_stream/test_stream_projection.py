@@ -8,7 +8,6 @@ import sqlalchemy as _sa
 from depeche_db._aggregated_stream import (
     AggregatedStream,
     FullUpdateResult,
-    SelectedOriginStream,
 )
 from depeche_db._interfaces import FixedTimeBudget, RunOnNotificationResult
 from tests._account_example import Account, AccountRepository
@@ -58,58 +57,35 @@ def test_stream_projector(db_engine, store_factory, stream_factory, account_ids)
     assert_stream_projection(subject, db_engine, account, account2)
 
 
-def test_stream_projector_origin_selection(
+def test_stream_projector_selection(
     db_engine, store_factory, stream_factory, account_ids
 ):
     ACCOUNT1_ID, ACCOUNT2_ID = account_ids
     store = store_factory()
-    subject: AggregatedStream = stream_factory(store)
-    subject.projector.batch_size = 2
+    subject: AggregatedStream = stream_factory(store, batch_size=2)
     subject.projector.update_full()
     account_repo = AccountRepository(store)
-
-    def get_select_origin_streams():
-        with db_engine.connect() as conn:
-            return subject.projector._select_origin_streams(conn=conn)
 
     account = Account.register(id=ACCOUNT1_ID, owner_id=_uuid.uuid4(), number="123")
     account.credit(100)
     account.credit(100)
     account_repo.save(account, expected_version=0)
-
-    assert get_select_origin_streams() == [
-        SelectedOriginStream(stream=f"account-{account.id}", start_at_global_position=1)
-    ]
+    assert select_positions(db_engine, subject) == [1, 2, 3]
 
     account2 = Account.register(id=ACCOUNT2_ID, owner_id=_uuid.uuid4(), number="234")
     account2.credit(100)
     account2.credit(100)
     account2.credit(100)
     account_repo.save(account2, expected_version=0)
-
-    # because of the cached origin streams, the projector will not update
-    # right away...
-    assert get_select_origin_streams() == [
-        SelectedOriginStream(
-            stream=f"account-{account.id}", start_at_global_position=1
-        ),
-    ]
-
-    # ... but only when the cache is cleared
-    subject.projector._get_origin_stream_positions_cache = None
-    assert get_select_origin_streams() == [
-        SelectedOriginStream(
-            stream=f"account-{account.id}", start_at_global_position=1
-        ),
-        SelectedOriginStream(
-            stream=f"account-{account2.id}", start_at_global_position=4
-        ),
-    ]
+    assert select_positions(db_engine, subject) == [1, 2, 3, 4, 5, 6, 7]
+    assert select_positions(db_engine, subject, limit=4) == [1, 2, 3, 4]
 
     assert subject.projector.update_full() == FullUpdateResult(7, False)
+    assert select_positions(db_engine, subject) == []
+    assert_stream_projection(subject, db_engine, account, account2)
 
 
-def test_stream_projector_origin_selection_late_commit(
+def test_stream_projector_selection_late_commit(
     db_engine, store_factory, stream_factory, account_ids
 ):
     ACCOUNT1_ID, ACCOUNT2_ID = account_ids
@@ -117,10 +93,6 @@ def test_stream_projector_origin_selection_late_commit(
     subject: AggregatedStream = stream_factory(store)
     subject.projector.update_full()
     account_repo = AccountRepository(store)
-
-    def get_select_origin_streams():
-        with db_engine.connect() as conn:
-            return subject.projector._select_origin_streams(conn=conn)
 
     with db_engine.connect() as long_running_conn:
         # Simulate a long-running transaction that commits later
@@ -133,32 +105,34 @@ def test_stream_projector_origin_selection_late_commit(
             expected_version=0,
             conn=long_running_conn,
         )
-
-        assert get_select_origin_streams() == []
+        assert select_positions(db_engine, subject) == []
 
         account2 = Account.register(
             id=ACCOUNT2_ID, owner_id=_uuid.uuid4(), number="234"
         )
         account2.credit(100)
         account_repo.save(account2, expected_version=0)
-        print("HERE")
-        assert get_select_origin_streams() == [
-            # min_global_position == 3 here because the events above already
-            # consumed sequence numbers 1 and 2 even though they are not visible yet
-            SelectedOriginStream(
-                stream=f"account-{account2.id}", start_at_global_position=3
-            ),
-        ]
+        # starts at 3 because the events above already consumed sequence numbers
+        # 1 and 2 even though they are not visible yet
+        assert select_positions(db_engine, subject) == [3, 4]
         assert subject.projector.update_full() == FullUpdateResult(2, False)
         long_running_conn.commit()
 
-    assert get_select_origin_streams() == [
-        # min_global_position == 1 because the events from the long-running
-        # transaction are now visible
-        SelectedOriginStream(f"account-{account.id}", start_at_global_position=1),
-    ]
+    # the events from the long-running transaction are now visible
+    assert select_positions(db_engine, subject) == [1, 2]
     assert subject.projector.update_full() == FullUpdateResult(2, False)
     assert_stream_projection(subject, db_engine, account, account2)
+
+
+def select_positions(db_engine, subject, limit=100):
+    with db_engine.connect() as conn:
+        cutoff = subject._store._storage.get_global_position(conn)
+        return [
+            message.global_position
+            for message in subject.projector._select_unmerged_positions(
+                conn, cutoff=cutoff, limit=limit
+            )
+        ]
 
 
 def test_stream_projector_cutoff(db_engine, store_factory, stream_factory, account_ids):
