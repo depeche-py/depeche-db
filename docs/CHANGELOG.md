@@ -1,3 +1,12 @@
+# Unreleased
+
+* Fix aggregated streams permanently skipping messages when the projector has a backlog
+    * Messages are now selected strictly in the order of their global position.
+      Before, a message far ahead of the backlog could be merged early. This moved the lookback window past messages which were not merged yet.
+    * A long-running transaction in any stream does not shrink the lookback window anymore
+    * The cached start of the lookback window is not used anymore after a failed update or after the stream has been truncated
+    * Already skipped messages are only merged if they are still inside of the lookback window
+
 # 0.15.0
 
 * **BREAKING CHANGE**: Dropped support for Python 3.9; Python 3.10 or newer is required

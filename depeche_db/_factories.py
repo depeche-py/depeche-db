@@ -55,7 +55,7 @@ class AggregatedStreamFactory(Generic[E]):
             partitioner: A partitioner for the stream
             stream_wildcards: A list of stream wildcards
             update_batch_size: The batch size for updating the stream
-            lookback_for_gaps_hours: How many hours we should look aback for gaps in global positions. (Default is 6 hours, set this to 2-4x the time your longest transaction takes)
+            lookback_for_gaps_hours: How many hours before the newest merged message we should look for messages which were committed late. (Default is 6 hours, set this to 2-4x the time your longest transaction takes)
         """
         from ._aggregated_stream import AggregatedStream
 
